@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return signedIn() && request.auth.token.role != null ? request.auth.token.role : "patient";
+    }
+
+    function hasRole(roles) {
+      return signedIn() && role() in roles;
+    }
+
+    function ownsPatientRecord(patientId) {
+      return signedIn() && request.auth.token.patientId == patientId;
+    }
+
+    match /patients/{patientId} {
+      allow read: if hasRole(["admin", "management", "doctor", "nurse", "accounts", "helpdesk"]) || ownsPatientRecord(patientId);
+      allow create: if hasRole(["admin", "helpdesk"]);
+      allow update: if hasRole(["admin", "doctor", "nurse", "helpdesk"]);
+      allow delete: if hasRole(["admin"]);
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if signedIn();
+      allow create: if hasRole(["admin", "helpdesk", "doctor", "patient"]);
+      allow update: if hasRole(["admin", "helpdesk", "doctor", "nurse"]);
+      allow delete: if hasRole(["admin", "management"]);
+    }
+
+    match /rooms/{roomId} {
+      allow read: if signedIn();
+      allow write: if hasRole(["admin", "management", "nurse", "helpdesk"]);
+    }
+
+    match /ots/{otId} {
+      allow read: if signedIn();
+      allow write: if hasRole(["admin", "management", "doctor", "nurse"]);
+    }
+
+    match /doctorStatus/{doctorId} {
+      allow read: if signedIn();
+      allow write: if hasRole(["admin", "management", "doctor"]);
+    }
+
+    match /queues/{queueId} {
+      allow read: if signedIn();
+      allow write: if hasRole(["admin", "helpdesk", "doctor", "nurse"]);
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if signedIn();
+      allow create: if hasRole(["admin", "management", "doctor", "nurse", "helpdesk"]);
+      allow update: if hasRole(["admin"]) || resource.data.recipientId == request.auth.uid;
+      allow delete: if hasRole(["admin"]);
+    }
+
+    match /messages/{messageId} {
+      allow read, create: if signedIn() && request.resource.data.participants.hasAny([request.auth.uid]);
+      allow update, delete: if false;
+    }
+
+    match /attendance/{entryId} {
+      allow read: if hasRole(["admin", "management", "hr"]) || resource.data.userId == request.auth.uid;
+      allow write: if hasRole(["admin", "management", "hr"]);
+    }
+
+    match /activityLogs/{logId} {
+      allow read: if hasRole(["admin", "management"]);
+      allow create: if signedIn();
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if hasRole(["admin"]);
+    }
+  }
+}

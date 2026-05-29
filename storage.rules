@@ -1,0 +1,36 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return signedIn() && request.auth.token.role != null ? request.auth.token.role : "patient";
+    }
+
+    function medicalStaff() {
+      return role() in ["admin", "doctor", "nurse", "management", "helpdesk"];
+    }
+
+    match /patients/{patientId}/{allPaths=**} {
+      allow read: if medicalStaff() || request.auth.token.patientId == patientId;
+      allow write: if medicalStaff()
+        && request.resource.size < 25 * 1024 * 1024
+        && request.resource.contentType.matches("(image|application/pdf|video)/.*");
+    }
+
+    match /staff/{staffId}/{allPaths=**} {
+      allow read, write: if role() in ["admin", "management", "hr"] || request.auth.uid == staffId;
+    }
+
+    match /reports/{allPaths=**} {
+      allow read: if signedIn();
+      allow write: if medicalStaff();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if role() == "admin";
+    }
+  }
+}

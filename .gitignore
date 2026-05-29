@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+dist
+.env
+.env*.local
+firebase-debug.log
+firestore-debug.log
+*.tsbuildinfo
+coverage
+.vercel
+*.pem
+service-account*.json
